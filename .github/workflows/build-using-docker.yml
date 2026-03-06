@@ -1,4 +1,4 @@
-name: Build app in NCS docker container
+name: Build and upload
 
 on:
   pull_request:
