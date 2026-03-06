@@ -62,7 +62,7 @@ int main(void)
 		}
 
 		led_state = !led_state;
-		print_uart("Testuh!\n");
+		print_uart("Test!\n");
 		// printf("LED state: %s\n", led_state ? "ON" : "OFF");
 		k_msleep(SLEEP_TIME_MS);
 	}

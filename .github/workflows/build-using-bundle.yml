@@ -74,10 +74,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: application-hex
-          path: plajtime-fw/build/zephyr/merged.hex
+          path: plajtime-fw/build/merged.hex
 
       - name: Upload DFU package
         uses: actions/upload-artifact@v4
         with:
           name: application-dfu-zip
-          path: plajtime-fw/build/zephyr/dfu_application.zip
+          path: plajtime-fw/build/dfu_application.zip
