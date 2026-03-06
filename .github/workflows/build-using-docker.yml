@@ -63,10 +63,14 @@ jobs:
         run: |
           west build app -b plajtime_dk/nrf52840 --pristine
 
-      - name: Store build artifacts
+      - name: Upload HEX file
         uses: actions/upload-artifact@v4
         with:
-          name: built-applications
-          path: |
-            plajtime-ncs/build/merged.hex
-            plajtime-ncs/build/dfu_application.zip
+          name: application-hex
+          path: plajtime-ncs/build/merged.hex
+
+      - name: Upload DFU package
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-dfu-zip
+          path: plajtime-ncs/build/dfu_application.zip
