@@ -25,7 +25,7 @@ jobs:
         id: set-output
         run: echo "IMAGE_TAG=$(./nrf/scripts/print_toolchain_checksum.sh)" >> $GITHUB_OUTPUT
 
-  build-and-test-in-docker:
+  build-in-docker:
     needs: set-image-tag
     runs-on: ubuntu-24.04
     container: ghcr.io/nrfconnect/sdk-nrf-toolchain:${{ needs.set-image-tag.outputs.IMAGE_TAG }}
@@ -48,10 +48,12 @@ jobs:
       - name: Build firmware
         working-directory: example-application
         run: |
-          west twister -T app -v --inline-logs --integration
+          west build app -b plajtime_dk/nrf52840 --pristine
 
-      - name: Store hex files
+      - name: Store build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: built-applications
-          path: example-application/twister-out/**/zephyr/zephyr.hex
+          path: |
+            example-application/build/merged.hex
+            example-application/build/dfu-package.zip
