@@ -1,8 +1,0 @@
-# Copyright (c) 2026 Plajta corp.
-# Copyright (c) 2018-2023 Nordic Semiconductor ASA
-#
-# SPDX-License-Identifier: Apache-2.0
-
-if BOARD_PLAJTIME_DK
-
-endif # BOARD_PLAJTIME_DK

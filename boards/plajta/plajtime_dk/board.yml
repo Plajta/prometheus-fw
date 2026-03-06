@@ -1,6 +1,6 @@
 board:
   name: plajtime_dk
-  full_name: Plajtime DK nRF52840
-  vendor: others
+  full_name: PlajTime DK nRF52840
+  vendor: plajta
   socs:
-  - name: nrf52840
+    - name: nrf52840

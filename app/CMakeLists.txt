@@ -1,8 +1,7 @@
-#-------------------------------------------------------------------------------
-# Zephyr Example Application
-#
+# PlajTime Efficient Firmware
+# Copyright (c) 2026 Plajta corp. - Based on nRF Connect SDK example app
 # Copyright (c) 2021 Nordic Semiconductor ASA
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.13.1)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})

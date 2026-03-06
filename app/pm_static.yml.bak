@@ -1,3 +1,0 @@
-mcuboot:
-  address: 0x0
-  size: 0x12000

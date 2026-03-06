@@ -1,0 +1,6 @@
+CompileFlags:
+  CompilationDatabase: build/app/
+  Remove:
+    - -fno-reorder-functions
+    - -mfp16-format=ieee
+    - -fno-printf-return-value

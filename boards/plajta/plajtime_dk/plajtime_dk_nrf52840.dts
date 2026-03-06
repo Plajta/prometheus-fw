@@ -1,17 +1,17 @@
 /*
+ * Copyright (c) 2026 Plajta corp. - based on promicro_nrf52840
  * Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
  * Copyright (c) 2018-2023 Nordic Semiconductor ASA
  * Copyright (c) 2017 Linaro Limited
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 /dts-v1/;
 #include <nordic/nrf52840_qiaa.dtsi>
 #include "plajtime_dk-pinctrl.dtsi"
 #include <zephyr/dt-bindings/input/input-event-codes.h>
-#include "plajtime_dk_nrf52840_partition.dtsi"
-//#include <nordic/nrf52840_partition.dtsi>
+#include <nordic/nrf52840_partition.dtsi>
 
 / {
 	model = "Plajtime DK nRF52840";
