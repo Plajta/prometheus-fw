@@ -56,4 +56,4 @@ jobs:
           name: built-applications
           path: |
             example-application/build/merged.hex
-            example-application/build/dfu-package.zip
+            example-application/build/dfu_application.zip
