@@ -13,12 +13,12 @@ jobs:
       - name: Checkout repository with example application
         uses: actions/checkout@v4
         with:
-          path: example-application
+          path: plajtime-ncs
 
       - name: Prepare west project
         run: |
           python3 -m pip install west
-          west init -l example-application
+          west init -l plajtime-ncs
           west update -o=--depth=1 -n nrf
 
       - name: Find toolchain bundle id
@@ -38,15 +38,28 @@ jobs:
       - name: Checkout repository with example application
         uses: actions/checkout@v4
         with:
-          path: example-application
+          path: plajtime-ncs
+
+      - name: Cache NCS
+        uses: actions/cache@v4
+        with:
+          path: |
+            nrf
+            nrfxlib
+            modules
+            zephyr
+            bootloader
+            tools
+            test
+          key: ${{ runner.os }}-ncs-${{ hashFiles('plajtime-ncs/west.yml') }}
 
       - name: Prepare west project
         run: |
-          west init -l example-application
+          west init -l plajtime-ncs
           west update -o=--depth=1 -n
 
       - name: Build firmware
-        working-directory: example-application
+        working-directory: plajtime-ncs
         run: |
           west build app -b plajtime_dk/nrf52840 --pristine
 
@@ -55,5 +68,5 @@ jobs:
         with:
           name: built-applications
           path: |
-            example-application/build/merged.hex
-            example-application/build/dfu_application.zip
+            plajtime-ncs/build/merged.hex
+            plajtime-ncs/build/dfu_application.zip
