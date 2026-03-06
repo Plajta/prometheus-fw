@@ -1,0 +1,71 @@
+name: Build and upload - Toolchain Bundle
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: plajtime-fw
+
+      - name: Prepare west project
+        run: |
+          python3 -m pip install west
+          west init -l plajtime-fw
+          west update -o=--depth=1 -n
+
+      - name: Install nrfutil
+        run: |
+          wget -q https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil
+          chmod +x nrfutil
+          ./nrfutil install toolchain-manager
+
+      - name: Find proper toolchain bundle
+        id: set-tb-id
+        # Note: script path updated to match your checkout directory
+        run: echo "TOOLCHAIN_BUNDLE_NAME=ncs-toolchain-x86_64-linux-$(./nrf/scripts/print_toolchain_checksum.sh).tar.gz" >> $GITHUB_OUTPUT
+
+      - name: Restore toolchain bundle from cache
+        id: restore-cached-tb
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+          key: ${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+
+      - name: Download toolchain bundle if not cached
+        if: steps.restore-cached-tb.outputs.cache-hit != 'true'
+        run: wget https://files.nordicsemi.com/artifactory/NCS/external/bundles/v3/${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+
+      - name: Save toolchain bundle to cache
+        if: steps.restore-cached-tb.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+          key: ${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+
+      - name: Install proper toolchain bundle
+        run: ./nrfutil toolchain-manager install --toolchain-bundle ${{ steps.set-tb-id.outputs.TOOLCHAIN_BUNDLE_NAME }}
+
+      - name: Build firmware
+        run: |
+          # Changed from twister to a standard west build for clarity,
+          # but kept your launch wrapper
+          ./nrfutil toolchain-manager launch --chdir plajtime-fw -- west build app -b plajtime_dk/nrf52840 --pristine
+
+      - name: Upload HEX file
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-hex
+          path: plajtime-fw/build/zephyr/merged.hex
+
+      - name: Upload DFU package
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-dfu-zip
+          path: plajtime-fw/build/zephyr/dfu_application.zip
