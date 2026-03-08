@@ -14,6 +14,7 @@
 #include <zephyr/drivers/uart.h>
 #include <zephyr/shell/shell.h>
 #include <zephyr/posix/time.h>
+#include "ble.h"
 
 #include <app_version.h>
 
@@ -131,6 +132,8 @@ int main(void)
 
 	if (!device_is_ready(uart_dev)) return 0;
 
+	if (ble_time_init() != 0) return 0;
+
 	if (!boot_is_img_confirmed()) {
 		int err = boot_write_img_confirmed();
 		if (err) {
@@ -147,6 +150,16 @@ int main(void)
 		}
 
 		led_state = !led_state;
+
+		if (ble_time_is_synced()) {
+            struct bt_cts_time_format now;
+            if (ble_time_get_current(&now) == 0) {
+                printk("Display Clock: %04u-%02u-%02u %02u:%02u:%02u\n",
+                       now.year, now.mon, now.mday,
+                       now.hours, now.min, now.sec);
+            }
+        }
+
 		k_msleep(SLEEP_TIME_MS);
 	}
 	return 0;
