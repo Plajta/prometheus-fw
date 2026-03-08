@@ -1,13 +1,15 @@
 #include "ble.h"
+#include "zephyr/sys/clock.h"
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
+#include <zephyr/posix/time.h>
 
 /* --- Private Variables --- */
 static int64_t unix_ms_ref = 0;
-static bool time_synced = false;
+static bool notify_enabled = false;
 
 /* --- Advertising Data --- */
 static const struct bt_data ad[] = {
@@ -30,25 +32,37 @@ static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
         return err;
     }
 
+    static struct timespec tp;
+
+    tp.tv_sec = unix_ms/1000;
+    tp.tv_nsec = (unix_ms % 1000) * 1000000;
+
+	sys_clock_settime(SYS_CLOCK_REALTIME, &tp);
+
     unix_ms_ref = unix_ms - k_uptime_get();
-    time_synced = true;
     printk("BLE Time Synced!\n");
     return 0;
 }
 
 static int bt_cts_fill_current_cts_time(struct bt_cts_time_format *cts_time)
 {
-    if (!time_synced) {
-        return -EAGAIN;
-    }
     int64_t unix_ms = unix_ms_ref + k_uptime_get();
     return bt_cts_time_from_unix_ms(cts_time, unix_ms);
 }
 
+static void bt_cts_notification_changed(bool enabled)
+{
+    notify_enabled = enabled;
+    printk("CTS Notifications %s\n", enabled ? "enabled" : "disabled");
+}
+
+
 static const struct bt_cts_cb cts_cb = {
     .cts_time_write = bt_cts_cts_time_write,
     .fill_current_cts_time = bt_cts_fill_current_cts_time,
+    .notification_changed = bt_cts_notification_changed,
 };
+
 
 /* --- Connection Callbacks --- */
 static void connected(struct bt_conn *conn, uint8_t err)
@@ -71,10 +85,6 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 };
 
 /* --- Public Functions --- */
-bool ble_time_is_synced(void)
-{
-    return time_synced;
-}
 
 int ble_time_get_current(struct bt_cts_time_format *cts_time)
 {
@@ -101,4 +111,13 @@ int ble_time_init(void)
 
     printk("BLE Initialized and Advertising.\n");
     return 0;
+}
+
+/* Add this public function at the bottom of the file */
+void ble_time_notify(void)
+{
+    if (notify_enabled) {
+        /* You can change the reason, but MANUAL is fine for a demo */
+        bt_cts_send_notification(BT_CTS_UPDATE_REASON_MANUAL);
+    }
 }
