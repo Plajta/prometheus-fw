@@ -6,15 +6,25 @@
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/posix/time.h>
+#include <zephyr/bluetooth/gatt.h>
+
+
+#define BT_UUID_MUSIC_SVC_VAL \
+    BT_UUID_128_ENCODE(0x622926b6, 0x8217, 0x44a1, 0x9ecc, 0x350ceccc5152)
+#define BT_UUID_MUSIC_SVC_TRACK_NAME_VAL \
+    BT_UUID_128_ENCODE(0x1800a742, 0xbb98, 0x47ea, 0x9769, 0x420668f565fc)
 
 /* --- Private Variables --- */
 static int64_t unix_ms_ref = 0;
 static bool notify_enabled = false;
+static struct k_work_delayable adv_restart_work;
+static struct bt_uuid_128 music_svc_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_VAL);
+static struct bt_uuid_128 music_svc_track_name_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_TRACK_NAME_VAL);
 
 /* --- Advertising Data --- */
 static const struct bt_data ad[] = {
     BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
-    BT_DATA_BYTES(BT_DATA_UUID16_ALL, BT_UUID_16_ENCODE(BT_UUID_CTS_VAL)),
+    BT_DATA_BYTES(BT_DATA_UUID16_SOME, BT_UUID_16_ENCODE(BT_UUID_CTS_VAL)),
 };
 
 static const struct bt_data sd[] = {
@@ -63,6 +73,18 @@ static const struct bt_cts_cb cts_cb = {
     .notification_changed = bt_cts_notification_changed,
 };
 
+static ssize_t write_track_name(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    char track[64];
+    size_t copy_len = MIN(len, sizeof(track) - 1);
+    memcpy(track, buf, copy_len);
+    track[copy_len] = '\0';
+
+    printk("New Track Received: %s\n", track);
+    return len;
+}
+
+
 
 /* --- Connection Callbacks --- */
 static void connected(struct bt_conn *conn, uint8_t err)
@@ -74,15 +96,32 @@ static void connected(struct bt_conn *conn, uint8_t err)
     }
 }
 
+static void adv_restart_handler(struct k_work *work)
+{
+    int err = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
+    if (err) {
+        printk("Advertising failed to restart (err %d)\n", err);
+    } else {
+        printk("Advertising restarted.\n");
+    }
+}
+
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
     printk("Disconnected (reason 0x%02x)\n", reason);
+    k_work_reschedule(&adv_restart_work, K_MSEC(100));
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
     .connected = connected,
     .disconnected = disconnected,
+    // maybe use recycled insead of k_work_reschedule in disconnected
 };
+
+BT_GATT_SERVICE_DEFINE(music_svc,
+	BT_GATT_PRIMARY_SERVICE(&music_svc_uuid),
+	BT_GATT_CHARACTERISTIC(&music_svc_track_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_track_name, NULL), // Could use BT_GATT_CUD for the name, but not RN
+);
 
 /* --- Public Functions --- */
 
@@ -94,6 +133,8 @@ int ble_time_get_current(struct bt_cts_time_format *cts_time)
 int ble_time_init(void)
 {
     int err;
+
+    k_work_init_delayable(&adv_restart_work, adv_restart_handler);
 
     err = bt_enable(NULL);
     if (err) {

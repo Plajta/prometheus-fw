@@ -56,13 +56,6 @@ int main(void)
 
 		led_state = !led_state;
 
-        struct bt_cts_time_format now;
-        if (ble_time_get_current(&now) == 0) {
-            printk("Display Clock: %04u-%02u-%02u %02u:%02u:%02u\n",
-                    now.year, now.mon, now.mday,
-                    now.hours, now.min, now.sec);
-        }
-
         ble_time_notify();
 
 		k_msleep(SLEEP_TIME_MS);

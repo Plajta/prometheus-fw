@@ -9,6 +9,6 @@ board_runner_args(openocd --cmd-reset-halt "reset halt")
 
 set(OPENOCD_NRF5_INTERFACE "cmsis-dap")
 
+include(${ZEPHYR_BASE}/boards/common/openocd-nrf5.board.cmake)
 include(${ZEPHYR_BASE}/boards/common/jlink.board.cmake)
 include(${ZEPHYR_BASE}/boards/common/pyocd.board.cmake)
-include(${ZEPHYR_BASE}/boards/common/openocd-nrf5.board.cmake)
