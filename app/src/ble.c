@@ -14,6 +14,8 @@
     BT_UUID_128_ENCODE(0x622926b6, 0x8217, 0x44a1, 0x9ecc, 0x350ceccc5152)
 #define BT_UUID_MUSIC_SVC_TRACK_NAME_VAL \
     BT_UUID_128_ENCODE(0x1800a742, 0xbb98, 0x47ea, 0x9769, 0x420668f565fc)
+#define BT_UUID_MUSIC_SVC_ALBUM_NAME_VAL \
+    BT_UUID_128_ENCODE(0x84d86d53, 0x0bdd, 0x463f, 0x96e2, 0x4c60a551dab2)
 
 /* --- Private Variables --- */
 static int64_t unix_ms_ref = 0;
@@ -21,6 +23,7 @@ static bool notify_enabled = false;
 static struct k_work_delayable adv_restart_work;
 static struct bt_uuid_128 music_svc_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_VAL);
 static struct bt_uuid_128 music_svc_track_name_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_TRACK_NAME_VAL);
+static struct bt_uuid_128 music_svc_album_name_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_ALBUM_NAME_VAL);
 
 /* --- Advertising Data --- */
 static const struct bt_data ad[] = {
@@ -92,7 +95,18 @@ static ssize_t write_track_name(struct bt_conn *conn, const struct bt_gatt_attr 
     return len;
 }
 
+static ssize_t write_album_name(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    char album[64];
+    size_t copy_len = MIN(len, sizeof(album) - 1);
+    memcpy(album, buf, copy_len);
+    album[copy_len] = '\0';
 
+    printk("New album Received: %s\n", album);
+    send_packet_sync(uart_dev, 0x24, (uint8_t *)&album, copy_len);
+	printk("Synced audio album to GPU\n");
+    return len;
+}
 
 /* --- Connection Callbacks --- */
 static void connected(struct bt_conn *conn, uint8_t err)
@@ -129,6 +143,7 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 BT_GATT_SERVICE_DEFINE(music_svc,
 	BT_GATT_PRIMARY_SERVICE(&music_svc_uuid),
 	BT_GATT_CHARACTERISTIC(&music_svc_track_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_track_name, NULL), // Could use BT_GATT_CUD for the name, but not RN
+	BT_GATT_CHARACTERISTIC(&music_svc_album_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_album_name, NULL),
 );
 
 /* --- Public Functions --- */
