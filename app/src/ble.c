@@ -5,8 +5,9 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
-#include <zephyr/posix/time.h>
+#include <time.h>
 #include <zephyr/bluetooth/gatt.h>
+#include "protocol.h"
 
 
 #define BT_UUID_MUSIC_SVC_VAL \
@@ -31,6 +32,8 @@ static const struct bt_data sd[] = {
     BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1),
 };
 
+extern const struct device *uart_dev;
+
 /* --- CTS Callbacks --- */
 static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
 {
@@ -48,6 +51,9 @@ static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
     tp.tv_nsec = (unix_ms % 1000) * 1000000;
 
 	sys_clock_settime(SYS_CLOCK_REALTIME, &tp);
+
+	send_packet_sync(uart_dev, 0x20, (const uint8_t *)&tp.tv_sec, sizeof(time_t));
+	printk("Synced GPU with system time\n");
 
     unix_ms_ref = unix_ms - k_uptime_get();
     printk("BLE Time Synced!\n");
@@ -81,6 +87,8 @@ static ssize_t write_track_name(struct bt_conn *conn, const struct bt_gatt_attr 
     track[copy_len] = '\0';
 
     printk("New Track Received: %s\n", track);
+    send_packet_sync(uart_dev, 0x23, (uint8_t *)&track, copy_len);
+	printk("Synced audio track to GPU\n");
     return len;
 }
 
