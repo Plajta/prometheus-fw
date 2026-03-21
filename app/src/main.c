@@ -12,6 +12,7 @@
 #include <zephyr/dfu/mcuboot.h>
 
 #include "include/ble.h"
+#include "include/lid.h"
 #include "include/mpu.h"
 #include "zephyr/device.h"
 #include "zephyr/drivers/sensor.h"
@@ -22,6 +23,7 @@ LOG_MODULE_REGISTER(main, CONFIG_APP_LOG_LEVEL);
 
 #define SLEEP_TIME_MS 1000
 
+// Devices
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 const struct device *uart_dev = DEVICE_DT_GET(DT_NODELABEL(uart0));
 const struct device *const mpu6050 = DEVICE_DT_GET_ONE(invensense_mpu6050);
@@ -60,6 +62,11 @@ int main(void)
 	static struct sensor_trigger mpu_trigger;
 	if (set_mpu_trigger(&mpu_trigger, mpu6050) != 0) {
 		printk("Cannot configure MPU trigger\n");
+		return 0;
+	}
+
+	// HALL-sensor trigger setup
+	if (hall_configure() != 0) {
 		return 0;
 	}
 

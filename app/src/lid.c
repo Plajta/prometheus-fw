@@ -1,0 +1,41 @@
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
+
+#include "include/lid.h"
+
+/*
+Lid sensing + Hall sensor functionality
+*/
+
+static const struct gpio_dt_spec hall_spec = GPIO_DT_SPEC_GET(DT_ALIAS(hall_sensor), gpios);
+static struct gpio_callback hall_cb_data;
+
+static void hall_handler(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
+{
+    if (gpio_pin_get_dt(&hall_spec)) {
+        printk("Magnet detected\n");
+    } else {
+        printk("Magnet away :(\n");
+    }
+}
+
+int hall_configure() {
+    if (!gpio_is_ready_dt(&hall_spec)) {
+        printk("Error: GPIO pin for Hall sensor not ready\n");
+        return 1;
+    }
+
+    // Pin configuration
+    gpio_pin_configure_dt(&hall_spec, GPIO_INPUT);
+
+    // Interrupt configuration
+    gpio_pin_interrupt_configure_dt(&hall_spec, GPIO_INT_EDGE_BOTH);
+
+    // Callback setup
+    gpio_init_callback(&hall_cb_data, hall_handler, BIT(hall_spec.pin));
+    gpio_add_callback(hall_spec.port, &hall_cb_data);
+
+    printk("Hall sensor active\n");
+
+    return 0;
+}
