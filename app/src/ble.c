@@ -8,6 +8,8 @@
 #include <zephyr/bluetooth/gatt.h>
 
 #include "include/ble.h"
+#include "include/alarm.h"
+#include "include/pill_alarm.h"
 
 #define BT_UUID_MUSIC_SVC_VAL \
     BT_UUID_128_ENCODE(0x622926b6, 0x8217, 0x44a1, 0x9ecc, 0x350ceccc5152)
@@ -58,6 +60,9 @@ static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
 
     unix_ms_ref = unix_ms - k_uptime_get();
     printk("BLE Time Synced!\n");
+
+	alarm_time_sync_event();
+
     return 0;
 }
 
@@ -80,27 +85,31 @@ static const struct bt_cts_cb cts_cb = {
     .notification_changed = bt_cts_notification_changed,
 };
 
-static ssize_t write_track_name(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+static ssize_t write_morning_pilltime(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
-    char track[64];
-    size_t copy_len = MIN(len, sizeof(track) - 1);
-    memcpy(track, buf, copy_len);
-    track[copy_len] = '\0';
+    if (len != 2) {
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+    }
+    const uint8_t *data = (const uint8_t *)buf;
+    main_pill_alarms.morning.hours = data[1];
+    main_pill_alarms.morning.minutes = data[0];
 
-    printk("New Track Received: %s\n", track);
-	printk("Synced audio track to GPU\n");
+    printk("Morning alarm set: %02u:%02u\n", main_pill_alarms.morning.hours, main_pill_alarms.morning.minutes);
+    schedule_pill_alarm(&main_pill_alarms);
     return len;
 }
 
-static ssize_t write_album_name(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+static ssize_t write_evening_pilltime(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
-    char album[64];
-    size_t copy_len = MIN(len, sizeof(album) - 1);
-    memcpy(album, buf, copy_len);
-    album[copy_len] = '\0';
+    if (len != 2) {
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+    }
+    const uint8_t *data = (const uint8_t *)buf;
+    main_pill_alarms.evening.hours = data[1];
+    main_pill_alarms.evening.minutes = data[0];
 
-    printk("New album Received: %s\n", album);
-	printk("Synced audio album to GPU\n");
+    printk("Evening alarm set: %02u:%02u\n", main_pill_alarms.evening.hours, main_pill_alarms.evening.minutes);
+    schedule_pill_alarm(&main_pill_alarms);
     return len;
 }
 
@@ -138,11 +147,16 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 
 BT_GATT_SERVICE_DEFINE(music_svc,
 	BT_GATT_PRIMARY_SERVICE(&music_svc_uuid),
-	BT_GATT_CHARACTERISTIC(&music_svc_track_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_track_name, NULL), // Could use BT_GATT_CUD for the name, but not RN
-	BT_GATT_CHARACTERISTIC(&music_svc_album_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_album_name, NULL),
+	BT_GATT_CHARACTERISTIC(&music_svc_track_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_morning_pilltime, NULL), // Could use BT_GATT_CUD for the name, but not RN
+	BT_GATT_CHARACTERISTIC(&music_svc_album_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_evening_pilltime, NULL),
 );
 
 /* --- Public Functions --- */
+
+int64_t ble_time_get_unix_ms(void)
+{
+	return unix_ms_ref + k_uptime_get();
+}
 
 int ble_time_get_current(struct bt_cts_time_format *cts_time)
 {

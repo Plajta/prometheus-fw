@@ -12,11 +12,15 @@
 #include <zephyr/dfu/mcuboot.h>
 
 #include "include/ble.h"
+
 #include "include/lid.h"
 #include "include/but.h"
 #include "include/mpu.h"
 #include "zephyr/device.h"
 #include "zephyr/drivers/sensor.h"
+
+#include "include/alarm.h"
+#include "include/pill_alarm.h"
 
 #include <app_version.h>
 
@@ -26,7 +30,6 @@ LOG_MODULE_REGISTER(main, CONFIG_APP_LOG_LEVEL);
 
 // Devices
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
-const struct device *uart_dev = DEVICE_DT_GET(DT_NODELABEL(uart0));
 const struct device *const mpu6050 = DEVICE_DT_GET_ONE(invensense_mpu6050);
 
 int main(void)
@@ -41,10 +44,11 @@ int main(void)
 	ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
 	if (ret < 0) return 0;
 
-	if (!device_is_ready(uart_dev)) return 0;
-
-	// BLE setup
 	if (ble_time_init() != 0) return 0;
+
+	alarm_init();
+	schedule_pill_alarm();
+
 	if (!boot_is_img_confirmed()) {
 		int err = boot_write_img_confirmed();
 		if (err) {

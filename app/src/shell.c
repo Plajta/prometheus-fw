@@ -1,19 +1,44 @@
 #include <time.h>
-
+#include <stdlib.h>
+#include <zephyr/shell/shell.h>
+#include <zephyr/kernel.h>
 #include "include/shell.h"
 #include "include/mpu.h"
+#include "include/alarm.h"
+#include "include/ble.h"
 
 extern const struct device *mpu6050;
 
 // Test custom SHELL commands
-
-static int cmd_mpu(const struct shell *sh, size_t argc, char **argv)
+static void alarm_callback(void *user_data)
 {
-	ARG_UNUSED(argc);
-	ARG_UNUSED(argv);
+	uint32_t ts = (uint32_t)(uintptr_t)user_data;
+	printk("\n*** ALARM TRIGGERED for timestamp %u ***\n", ts);
+}
 
-	process_mpu(mpu6050);
+static int cmd_alarm_set_time(const struct shell *sh, size_t argc, char **argv)
+{
+	if (argc < 2) {
+		shell_error(sh, "Usage: set_alarm <timestamp>");
+		return -EINVAL;
+	}
 
+	uint32_t ts = strtoul(argv[1], NULL, 10);
+	int err = alarm_set(ts, alarm_callback, (void *)(uintptr_t)ts);
+
+	if (err) {
+		shell_error(sh, "Failed to set alarm: %d", err);
+	} else {
+		shell_print(sh, "Alarm set for %u", ts);
+	}
+
+	return 0;
+}
+
+static int cmd_time_get(const struct shell *sh, size_t argc, char **argv)
+{
+	int64_t now_ms = ble_time_get_unix_ms();
+	shell_print(sh, "Current Unix time: %lld ms (%lld s)", now_ms, now_ms / 1000);
 	return 0;
 }
 
@@ -26,13 +51,14 @@ static int cmd_ping(const struct shell *sh, size_t argc, char **argv){
 	return 0;
 }
 
-SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_gpu_subcommands,
-	SHELL_CMD(set_time, NULL, "Get MPU time", cmd_mpu),
+SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_pill_subcommands,
+	SHELL_CMD(set_alarm, NULL, "Set alarm <timestamp>", cmd_alarm_set_time),
+	SHELL_CMD(get_time, NULL, "Get current time", cmd_time_get),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );
 
 SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_subcommands,
-	SHELL_CMD(gpu, &prometheus_gpu_subcommands, "Pill commands", NULL),
+	SHELL_CMD(pill, &prometheus_pill_subcommands, "Pill commands", NULL),
 	SHELL_CMD(ping, NULL, "Ping", cmd_ping),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );

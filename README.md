@@ -16,13 +16,10 @@ Portions of this project are based on example code provided by Nordic Semiconduc
 
 Plajta corp. is an independent open-source development team and is not a legally registered corporation.
 
-# TODO
-
+# Upcoming (monday)
 - [x] Rework from PlajTime signature to Prometheus
 - [x] Add code for MPU6050
 - [ ] Finish code for Hall-sensors
 - [ ] Rework BLE connection
-
-# Upcoming
-
-- [ ] Switch from Plajtime_dk to Prometheus_dk
+- [ ] Redo the alarms so they can be stopped (kinda???)
+- [ ] Force sync with a phone (or be abnoxious about it) after some days because of time drift
