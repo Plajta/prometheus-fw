@@ -26,7 +26,10 @@ int hall_configure() {
     }
 
     // Pin configuration
-    gpio_pin_configure_dt(&hall_spec, GPIO_INPUT);
+    int ret = gpio_pin_configure_dt(&hall_spec, GPIO_INPUT);
+    if (ret != 0) {
+        return 1;
+    }
 
     // Interrupt configuration
     gpio_pin_interrupt_configure_dt(&hall_spec, GPIO_INT_EDGE_BOTH);
@@ -36,6 +39,5 @@ int hall_configure() {
     gpio_add_callback(hall_spec.port, &hall_cb_data);
 
     printk("Hall sensor active\n");
-
     return 0;
 }

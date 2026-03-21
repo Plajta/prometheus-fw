@@ -13,6 +13,7 @@
 
 #include "include/ble.h"
 #include "include/lid.h"
+#include "include/but.h"
 #include "include/mpu.h"
 #include "zephyr/device.h"
 #include "zephyr/drivers/sensor.h"
@@ -53,20 +54,27 @@ int main(void)
 		}
 	}
 
+	/*
 	// MPU6050 trigger setup
 	if (!device_is_ready(mpu6050)) {
 		printk("MPU6050 not ready\n");
 		return 0;
 	}
-
 	static struct sensor_trigger mpu_trigger;
 	if (set_mpu_trigger(&mpu_trigger, mpu6050) != 0) {
 		printk("Cannot configure MPU trigger\n");
 		return 0;
 	}
+	*/
 
 	// HALL-sensor trigger setup
 	if (hall_configure() != 0) {
+		return 0;
+	}
+
+	// Button trigger setup
+	printk("Freaky error\n");
+	if (button_configure() != 0) {
 		return 0;
 	}
 

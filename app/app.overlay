@@ -9,7 +9,7 @@
         compatible = "invensense,mpu6050";
         reg = <0x68>;
         status = "okay";
-        int-gpios = <&gpio0 24 (GPIO_ACTIVE_HIGH)>; 
+        int-gpios = <&gpio0 17 (GPIO_ACTIVE_HIGH)>; 
         smplrt-div = <249>;
     };
 };
@@ -17,12 +17,20 @@
 / {
     aliases {
         hall-sensor = &hall_0;
+        sw0 = &button0;
     };
 
     sensors {
         compatible = "gpio-keys";
         hall_0: hall_0 {
             gpios = <&gpio0 8 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+        };
+    };
+
+    buttons {
+        compatible = "gpio-keys";
+        button0: button_0 {
+            gpios = <&gpio1 2 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
         };
     };
 };
