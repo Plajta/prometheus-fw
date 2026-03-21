@@ -18,7 +18,8 @@ Plajta corp. is an independent open-source development team and is not a legally
 
 # TODO
 
-- [ ] Rework from PlajTime signature to Prometheus
+- [x] Rework from PlajTime signature to Prometheus
+- [x] Add code for MPU6050
 - [ ] Rework BLE connection
 
 # Upcoming

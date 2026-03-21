@@ -57,16 +57,11 @@ int main(void)
 		return 0;
 	}
 
-	static struct sensor_trigger mpu_trigger = (struct sensor_trigger) {
-		.type = SENSOR_TRIG_DATA_READY,
-		.chan = SENSOR_CHAN_ALL
-	};
-	if (sensor_trigger_set(mpu6050, &mpu_trigger,
-						   handle_mpu_drdy) < 0) {
-		printk("Cannot configure trigger\n");
+	static struct sensor_trigger mpu_trigger;
+	if (set_mpu_trigger(&mpu_trigger, mpu6050) != 0) {
+		printk("Cannot configure MPU trigger\n");
 		return 0;
 	}
-	printk("Configured for triggered sampling.\n");
 
 	while (1) {
 		ret = gpio_pin_toggle_dt(&led);
