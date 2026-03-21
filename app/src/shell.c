@@ -3,9 +3,10 @@
 #include <zephyr/shell/shell.h>
 #include <zephyr/kernel.h>
 #include "include/shell.h"
-#include "include/mpu.h"
+#include "include/buzzer.h"
 #include "include/alarm.h"
 #include "include/ble.h"
+#include "zephyr/sys/printk.h"
 
 extern const struct device *mpu6050;
 
@@ -51,9 +52,23 @@ static int cmd_ping(const struct shell *sh, size_t argc, char **argv){
 	return 0;
 }
 
+static int cmd_beep(const struct shell *sh, size_t argc, char **argv) {
+	printk("Playing john buzz\n");
+	run_buzz_sequence();
+	return 0;
+}
+
+static int cmd_sound(const struct shell *sh, size_t argc, char **argv) {
+	printk("Play john sound\n");
+	run_sound_sequence();
+	return 0;
+}
+
 SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_pill_subcommands,
 	SHELL_CMD(set_alarm, NULL, "Set alarm <timestamp>", cmd_alarm_set_time),
 	SHELL_CMD(get_time, NULL, "Get current time", cmd_time_get),
+	SHELL_CMD(play_beep, NULL, "Play beeper", cmd_beep),
+	SHELL_CMD(play_sound, NULL, "Play sound", cmd_sound),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );
 

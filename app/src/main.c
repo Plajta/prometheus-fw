@@ -11,14 +11,13 @@
 #include <zephyr/usb/usb_device.h>
 #include <zephyr/dfu/mcuboot.h>
 
-#include "include/ble.h"
-
-#include "include/lid.h"
-#include "include/but.h"
-#include "include/mpu.h"
 #include "zephyr/device.h"
 #include "zephyr/drivers/sensor.h"
 
+#include "include/ble.h"
+#include "include/lid.h"
+#include "include/but.h"
+#include "include/mpu.h"
 #include "include/alarm.h"
 #include "include/pill_alarm.h"
 
@@ -58,6 +57,13 @@ int main(void)
 		}
 	}
 
+	// Neopixel LEDs setup
+	printk("We are fucking based\n");
+	if (neopixel_configure() != 0) {
+		printk("Error setting up Neopixel board\n");
+		return 0;
+	}
+
 	// MPU6050 trigger setup
 	if (!device_is_ready(mpu6050)) {
 		printk("MPU6050 not ready\n");
@@ -75,7 +81,6 @@ int main(void)
 	}
 
 	// Button trigger setup
-	printk("Freaky error\n");
 	if (button_configure() != 0) {
 		return 0;
 	}

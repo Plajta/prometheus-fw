@@ -10,4 +10,4 @@ project(app LANGUAGES C)
 
 target_include_directories(app PRIVATE include)
 
-target_sources(app PRIVATE src/main.c src/ble.c src/mpu.c src/lid.c src/but.c src/shell.c src/alarm.c src/pill_alarm.c)
+target_sources(app PRIVATE src/main.c src/ble.c src/mpu.c src/lid.c src/but.c src/buzzer.c src/shell.c src/alarm.c src/pill_alarm.c)
