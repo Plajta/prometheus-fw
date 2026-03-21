@@ -13,5 +13,9 @@ struct pill_alarm_daytimes {
 };
 
 extern struct pill_alarm_daytimes main_pill_alarms;
+extern uint32_t alarm_repetition_period;
+extern uint16_t pill_state;
+extern bool do_not_disturb;
 
+void set_pill_state_bit(uint8_t day, uint8_t phase, bool taken);
 void schedule_pill_alarm();

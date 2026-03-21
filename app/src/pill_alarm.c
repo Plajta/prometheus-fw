@@ -8,6 +8,26 @@ struct pill_alarm_daytimes main_pill_alarms = {
 	.evening = { .hours = 20, .minutes = 0 },
 };
 
+uint32_t alarm_repetition_period = 0;
+uint16_t pill_state = 0;
+bool do_not_disturb = false;
+
+void set_pill_state_bit(uint8_t day, uint8_t phase, bool taken)
+{
+	uint8_t bit = (day * 2) + phase;
+	if (bit >= 16) return;
+
+	if (taken) {
+		pill_state |= (1 << bit);
+	} else {
+		pill_state &= ~(1 << bit);
+	}
+
+	printk("Pill state updated: bit %u set to %u (state: 0x%04x)\n", bit, taken, pill_state);
+	
+	ble_pill_state_notify();
+}
+
 enum batch_of_day {
     MORNING_BATCH,
     EVENING_BATCH

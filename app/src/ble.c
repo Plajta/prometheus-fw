@@ -11,20 +11,25 @@
 #include "include/alarm.h"
 #include "include/pill_alarm.h"
 
-#define BT_UUID_MUSIC_SVC_VAL \
-    BT_UUID_128_ENCODE(0x622926b6, 0x8217, 0x44a1, 0x9ecc, 0x350ceccc5152)
-#define BT_UUID_MUSIC_SVC_TRACK_NAME_VAL \
-    BT_UUID_128_ENCODE(0x1800a742, 0xbb98, 0x47ea, 0x9769, 0x420668f565fc)
-#define BT_UUID_MUSIC_SVC_ALBUM_NAME_VAL \
-    BT_UUID_128_ENCODE(0x84d86d53, 0x0bdd, 0x463f, 0x96e2, 0x4c60a551dab2)
+#define BT_UUID_PROMETHEUS_SVC_VAL 0x2000
+#define BT_UUID_PROMETHEUS_ALARM_REPETITION_PERIOD_VAL 0x2001
+#define BT_UUID_PROMETHEUS_MORNING_ALARM_TIME_VAL 0x2002
+#define BT_UUID_PROMETHEUS_EVENING_ALARM_TIME_VAL 0x2003
+#define BT_UUID_PROMETHEUS_PILL_STATE_VAL 0x2004
+#define BT_UUID_PROMETHEUS_FIND_DEVICE_VAL 0x2005
+#define BT_UUID_PROMETHEUS_QUIET_DND_STUFF_VAL 0x2006
 
 /* --- Private Variables --- */
 static int64_t unix_ms_ref = 0;
 static bool notify_enabled = false;
 static struct k_work_delayable adv_restart_work;
-static struct bt_uuid_128 music_svc_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_VAL);
-static struct bt_uuid_128 music_svc_track_name_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_TRACK_NAME_VAL);
-static struct bt_uuid_128 music_svc_album_name_uuid = BT_UUID_INIT_128(BT_UUID_MUSIC_SVC_ALBUM_NAME_VAL);
+static struct bt_uuid_16 prometheus_svc_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_SVC_VAL);
+static struct bt_uuid_16 prometheus_alarm_repetition_period_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_ALARM_REPETITION_PERIOD_VAL);
+static struct bt_uuid_16 prometheus_morning_alarm_time_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_MORNING_ALARM_TIME_VAL);
+static struct bt_uuid_16 prometheus_evening_alarm_time_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_EVENING_ALARM_TIME_VAL);
+static struct bt_uuid_16 prometheus_pill_state_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_PILL_STATE_VAL);
+static struct bt_uuid_16 prometheus_find_device_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_FIND_DEVICE_VAL);
+static struct bt_uuid_16 prometheus_quiet_dnd_stuff_uuid = BT_UUID_INIT_16(BT_UUID_PROMETHEUS_QUIET_DND_STUFF_VAL);
 
 /* --- Advertising Data --- */
 static const struct bt_data ad[] = {
@@ -35,8 +40,6 @@ static const struct bt_data ad[] = {
 static const struct bt_data sd[] = {
     BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1),
 };
-
-extern const struct device *uart_dev;
 
 /* --- CTS Callbacks --- */
 static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
@@ -85,6 +88,18 @@ static const struct bt_cts_cb cts_cb = {
     .notification_changed = bt_cts_notification_changed,
 };
 
+static ssize_t write_alarm_repetition_period(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    if (len != 4) {
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+    }
+    const uint32_t *data = (const uint32_t *)buf;
+    alarm_repetition_period = *data;
+
+    printk("Alarm repetition period set: %u seconds\n", alarm_repetition_period);
+    return len;
+}
+
 static ssize_t write_morning_pilltime(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
     if (len != 2) {
@@ -110,6 +125,50 @@ static ssize_t write_evening_pilltime(struct bt_conn *conn, const struct bt_gatt
 
     printk("Evening alarm set: %02u:%02u\n", main_pill_alarms.evening.hours, main_pill_alarms.evening.minutes);
     schedule_pill_alarm(&main_pill_alarms);
+    return len;
+}
+
+static ssize_t read_pill_state(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset)
+{
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &pill_state, sizeof(pill_state));
+}
+
+static ssize_t write_pill_state(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    if (len != 2) {
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+    }
+    const uint16_t *data = (const uint16_t *)buf;
+    pill_state = *data;
+    printk("Pill state updated via BLE: 0x%04x\n", pill_state);
+    return len;
+}
+
+static void pill_state_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value)
+{
+    printk("Pill state notification %s\n", (value == BT_GATT_CCC_NOTIFY) ? "enabled" : "disabled");
+}
+
+static ssize_t write_find_device(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    printk("FIND DEVICE TRIGGERED\n");
+    return len;
+}
+
+static ssize_t read_dnd(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset)
+{
+    uint8_t dnd_val = do_not_disturb ? 1 : 0;
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &dnd_val, sizeof(dnd_val));
+}
+
+static ssize_t write_dnd(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
+{
+    if (len != 1) {
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
+    }
+    const uint8_t *data = (const uint8_t *)buf;
+    do_not_disturb = (*data != 0);
+    printk("Do Not Disturb updated: %s\n", do_not_disturb ? "ON" : "OFF");
     return len;
 }
 
@@ -145,11 +204,21 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
     // maybe use recycled insead of k_work_reschedule in disconnected
 };
 
-BT_GATT_SERVICE_DEFINE(music_svc,
-	BT_GATT_PRIMARY_SERVICE(&music_svc_uuid),
-	BT_GATT_CHARACTERISTIC(&music_svc_track_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_morning_pilltime, NULL), // Could use BT_GATT_CUD for the name, but not RN
-	BT_GATT_CHARACTERISTIC(&music_svc_album_name_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_evening_pilltime, NULL),
+BT_GATT_SERVICE_DEFINE(prometheus_svc,
+	BT_GATT_PRIMARY_SERVICE(&prometheus_svc_uuid),
+	BT_GATT_CHARACTERISTIC(&prometheus_alarm_repetition_period_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_alarm_repetition_period, NULL), // Could use BT_GATT_CUD for the name, but not RN
+	BT_GATT_CHARACTERISTIC(&prometheus_morning_alarm_time_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_morning_pilltime, NULL),
+	BT_GATT_CHARACTERISTIC(&prometheus_evening_alarm_time_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_evening_pilltime, NULL),
+	BT_GATT_CHARACTERISTIC(&prometheus_pill_state_uuid.uuid, BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE | BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE, read_pill_state, write_pill_state, NULL),
+	BT_GATT_CCC(pill_state_ccc_cfg_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
+	BT_GATT_CHARACTERISTIC(&prometheus_find_device_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_find_device, NULL),
+	BT_GATT_CHARACTERISTIC(&prometheus_quiet_dnd_stuff_uuid.uuid, BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE, read_dnd, write_dnd, NULL),
 );
+
+void ble_pill_state_notify(void)
+{
+	bt_gatt_notify(NULL, &prometheus_svc.attrs[8], &pill_state, sizeof(pill_state));
+}
 
 /* --- Public Functions --- */
 

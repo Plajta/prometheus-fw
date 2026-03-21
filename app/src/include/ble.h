@@ -23,6 +23,11 @@ int ble_time_get_current(struct bt_cts_time_format *cts_time);
 int64_t ble_time_get_unix_ms(void);
 
 /**
+ * @brief Sends a pill state notification to the connected client.
+ */
+void ble_pill_state_notify(void);
+
+/**
  * @brief Sends a time notification to the connected client if they are subscribed.
  */
 void ble_time_notify(void);
