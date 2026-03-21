@@ -7,7 +7,7 @@
 Lid sensing + Hall sensor functionality
 */
 
-static const struct gpio_dt_spec hall_spec = GPIO_DT_SPEC_GET(DT_ALIAS(hall_sensor), gpios);
+static const struct gpio_dt_spec hall_spec = GPIO_DT_SPEC_GET(DT_ALIAS(hall0), gpios);
 static struct gpio_callback hall_cb_data;
 
 static void hall_handler(const struct device *dev, struct gpio_callback *cb, uint32_t pins)

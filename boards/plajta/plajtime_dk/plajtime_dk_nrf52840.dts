@@ -47,20 +47,9 @@
 		};
 	};
 
-	buttons {
-		compatible = "gpio-keys";
-
-		button0: button_0 {
-			gpios = <&gpio0 6 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
-			label = "Push button switch 0";
-			zephyr,code = <INPUT_KEY_0>;
-		};
-	};
-
 	aliases {
 		led0 = &led0;
 		pwm-led0 = &pwm_led;
-		mcuboot-button0 = &button0;
 		mcuboot-led0 = &led0;
 		spi = &spi2;
 		watchdog0 = &wdt0;

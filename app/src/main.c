@@ -58,7 +58,6 @@ int main(void)
 		}
 	}
 
-	/*
 	// MPU6050 trigger setup
 	if (!device_is_ready(mpu6050)) {
 		printk("MPU6050 not ready\n");
@@ -69,7 +68,6 @@ int main(void)
 		printk("Cannot configure MPU trigger\n");
 		return 0;
 	}
-	*/
 
 	// HALL-sensor trigger setup
 	if (hall_configure() != 0) {
