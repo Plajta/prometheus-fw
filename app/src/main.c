@@ -12,6 +12,9 @@
 #include <zephyr/dfu/mcuboot.h>
 
 #include "include/ble.h"
+#include "include/mpu.h"
+#include "zephyr/device.h"
+#include "zephyr/drivers/sensor.h"
 
 #include <app_version.h>
 
@@ -21,6 +24,7 @@ LOG_MODULE_REGISTER(main, CONFIG_APP_LOG_LEVEL);
 
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 const struct device *uart_dev = DEVICE_DT_GET(DT_NODELABEL(uart0));
+const struct device *const mpu6050 = DEVICE_DT_GET_ONE(invensense_mpu6050);
 
 int main(void)
 {
@@ -36,8 +40,8 @@ int main(void)
 
 	if (!device_is_ready(uart_dev)) return 0;
 
+	// BLE setup
 	if (ble_time_init() != 0) return 0;
-
 	if (!boot_is_img_confirmed()) {
 		int err = boot_write_img_confirmed();
 		if (err) {
@@ -46,6 +50,23 @@ int main(void)
 			printk("Image confirmed!\n");
 		}
 	}
+
+	// MPU6050 trigger setup
+	if (!device_is_ready(mpu6050)) {
+		printk("MPU6050 not ready\n");
+		return 0;
+	}
+
+	static struct sensor_trigger mpu_trigger = (struct sensor_trigger) {
+		.type = SENSOR_TRIG_DATA_READY,
+		.chan = SENSOR_CHAN_ALL
+	};
+	if (sensor_trigger_set(mpu6050, &mpu_trigger,
+						   handle_mpu_drdy) < 0) {
+		printk("Cannot configure trigger\n");
+		return 0;
+	}
+	printk("Configured for triggered sampling.\n");
 
 	while (1) {
 		ret = gpio_pin_toggle_dt(&led);

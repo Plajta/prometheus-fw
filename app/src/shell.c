@@ -1,20 +1,18 @@
 #include <time.h>
 
 #include "include/shell.h"
+#include "include/mpu.h"
 
-extern const struct device *uart_dev;
+extern const struct device *mpu6050;
 
 // Test custom SHELL commands
 
-static int cmd_gpu_set_time(const struct shell *sh, size_t argc, char **argv)
+static int cmd_mpu(const struct shell *sh, size_t argc, char **argv)
 {
 	ARG_UNUSED(argc);
 	ARG_UNUSED(argv);
 
-	struct timespec tp;
-
-	sys_clock_gettime(SYS_CLOCK_REALTIME, &tp);
-	shell_print(sh, "Synced GPU with system time");
+	process_mpu(mpu6050);
 
 	return 0;
 }
@@ -29,7 +27,7 @@ static int cmd_ping(const struct shell *sh, size_t argc, char **argv){
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_gpu_subcommands,
-	SHELL_CMD(set_time, NULL, "Set GPU time", cmd_gpu_set_time),
+	SHELL_CMD(set_time, NULL, "Get MPU time", cmd_mpu),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );
 
