@@ -1,4 +1,3 @@
-#include "ble.h"
 #include "zephyr/sys/clock.h"
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
@@ -7,8 +6,8 @@
 #include <zephyr/bluetooth/uuid.h>
 #include <time.h>
 #include <zephyr/bluetooth/gatt.h>
-#include "protocol.h"
 
+#include "include/ble.h"
 
 #define BT_UUID_MUSIC_SVC_VAL \
     BT_UUID_128_ENCODE(0x622926b6, 0x8217, 0x44a1, 0x9ecc, 0x350ceccc5152)
@@ -55,7 +54,6 @@ static int bt_cts_cts_time_write(struct bt_cts_time_format *cts_time)
 
 	sys_clock_settime(SYS_CLOCK_REALTIME, &tp);
 
-	send_packet_sync(uart_dev, 0x20, (const uint8_t *)&tp.tv_sec, sizeof(time_t));
 	printk("Synced GPU with system time\n");
 
     unix_ms_ref = unix_ms - k_uptime_get();
@@ -90,7 +88,6 @@ static ssize_t write_track_name(struct bt_conn *conn, const struct bt_gatt_attr 
     track[copy_len] = '\0';
 
     printk("New Track Received: %s\n", track);
-    send_packet_sync(uart_dev, 0x23, (uint8_t *)&track, copy_len);
 	printk("Synced audio track to GPU\n");
     return len;
 }
@@ -103,7 +100,6 @@ static ssize_t write_album_name(struct bt_conn *conn, const struct bt_gatt_attr 
     album[copy_len] = '\0';
 
     printk("New album Received: %s\n", album);
-    send_packet_sync(uart_dev, 0x24, (uint8_t *)&album, copy_len);
 	printk("Synced audio album to GPU\n");
     return len;
 }

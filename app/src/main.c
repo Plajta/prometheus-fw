@@ -10,15 +10,14 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/usb/usb_device.h>
 #include <zephyr/dfu/mcuboot.h>
-#include "ble.h"
-#include "protocol.h"
-#include "shell.h"
+
+#include "include/ble.h"
 
 #include <app_version.h>
 
 LOG_MODULE_REGISTER(main, CONFIG_APP_LOG_LEVEL);
 
-#define SLEEP_TIME_MS   1000
+#define SLEEP_TIME_MS 1000
 
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 const struct device *uart_dev = DEVICE_DT_GET(DT_NODELABEL(uart0));
@@ -28,7 +27,7 @@ int main(void)
 	int ret;
 	bool led_state = true;
 
-	printk("PlajTime FW version: %s\n", APP_VERSION_STRING);
+	printk("Prometheus FW version: %s\n", APP_VERSION_STRING);
 
 	if (!gpio_is_ready_dt(&led)) return 0;
 

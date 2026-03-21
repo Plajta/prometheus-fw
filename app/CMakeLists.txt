@@ -8,4 +8,5 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 
 project(app LANGUAGES C)
 
-target_sources(app PRIVATE src/main.c src/ble.c src/shell.c src/protocol.c)
+target_include_directories(app PRIVATE include)
+target_sources(app PRIVATE src/main.c src/ble.c src/shell.c)

@@ -1,4 +1,4 @@
-# PlajTime FW
+# Prometheus FW
 Made in NCS, it's kinda complicated TBH
 
 # Troubleshooting
@@ -15,3 +15,12 @@ The firmware in this repository is licensed under the GNU General Public License
 Portions of this project are based on example code provided by Nordic Semiconductor ASA, originally licensed under Apache 2.0. In compliance with the Apache license, all original copyright notices have been preserved. As per GPLv3 compatibility, the combined work is distributed under the GPLv3.
 
 Plajta corp. is an independent open-source development team and is not a legally registered corporation.
+
+# TODO
+
+- [ ] Rework from PlajTime signature to Prometheus
+- [ ] Rework BLE connection
+
+# Upcoming
+
+- [ ] Switch from Plajtime_dk to Prometheus_dk
