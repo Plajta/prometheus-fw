@@ -20,6 +20,7 @@
 #include "include/mpu.h"
 #include "include/alarm.h"
 #include "include/pill_alarm.h"
+#include "include/indicator.h"
 
 #include <app_version.h>
 
