@@ -2,6 +2,7 @@
 #include <zephyr/kernel.h>
 
 #include "include/mpu.h"
+#include "include/pill_alarm.h"
 #include "zephyr/drivers/sensor.h"
 
 #define GYRO_MOTION_THRESHOLD 1.5
@@ -57,6 +58,7 @@ int process_mpu(const struct device *dev) {
         if (gyro_total_delta > GYRO_MOTION_THRESHOLD && accel_z < ACCEL_INVERTED_LIMIT) {
             current_box_state = BOX_POURING; // Retype state
             printk("State: Pouring...\n");
+            pill_alarm_pouring_detected();
         }
     } else if (current_box_state == BOX_POURING) {
         if (accel_z > ACCEL_UPRIGHT_LIMIT) {

@@ -27,6 +27,44 @@ static struct lid_config lids[NUM_LIDS] = {
 };
 
 static struct gpio_callback hall_cb_data[NUM_LIDS];
+static const struct lid_config *currently_open_lid = NULL;
+
+bool is_correct_lid_open(void)
+{
+    if (!currently_open_lid) return false;
+
+    struct bt_cts_time_format current_time;
+    if (ble_time_get_current(&current_time) != 0) return false;
+
+    uint8_t current_phase = (current_time.hours < 12) ? 0 : 1;
+    uint8_t current_day = current_time.wday - 1;
+
+    return (currently_open_lid->day == current_day && currently_open_lid->phase == current_phase);
+}
+
+static struct gpio_callback hall_cb_data[NUM_LIDS];
+static uint8_t open_mask = 0;
+
+void get_lid_status(struct lid_status *status)
+{
+    status->open_mask = open_mask;
+    status->count = 0;
+    for (int i = 0; i < NUM_LIDS; i++) {
+        if (open_mask & (1 << i)) {
+            status->count++;
+        }
+    }
+}
+
+bool is_specific_lid_open(uint8_t day, uint8_t phase)
+{
+    for (int i = 0; i < NUM_LIDS; i++) {
+        if (lids[i].day == day && lids[i].phase == phase) {
+            return (open_mask & (1 << i)) != 0;
+        }
+    }
+    return false;
+}
 
 static void check_lid_opening(const struct lid_config *lid)
 {
@@ -36,17 +74,7 @@ static void check_lid_opening(const struct lid_config *lid)
         return;
     }
 
-    // day_of_week is typically 1=Mon...7=Sun in CTS? Or 1=Sun...7=Sat?
-    // Let's assume 1=Monday for now as a common pattern, but it's really platform specific.
-    // In many CTS implementations, 1 is Monday.
-
-    // Simplification: phase check
-    // If it's before noon, it's morning (0). If after, it's evening (1).
-    // Better: use the actual scheduled times from main_pill_alarms if available.
     uint8_t current_phase = (current_time.hours < 12) ? 0 : 1;
-
-    // day_of_week mapping can be tricky. Let's assume lid->day 0 = Monday.
-    // current_time.day_of_week: 1 is Mon, 2 is Tue...
     uint8_t current_day = current_time.wday - 1;
 
     if (lid->day == current_day && lid->phase == current_phase) {
@@ -58,6 +86,8 @@ static void check_lid_opening(const struct lid_config *lid)
     }
 }
 
+extern void pill_alarm_lid_changed(void);
+
 static void hall_handler(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
 {
     // Find which lid this is
@@ -65,15 +95,19 @@ static void hall_handler(const struct device *dev, struct gpio_callback *cb, uin
         if (BIT(lids[i].gpio.pin) & pins) {
             bool opened = !gpio_pin_get_dt(&lids[i].gpio); // Active LOW means 0 is magnet away (opened)
             if (opened) {
+                open_mask |= (1 << i);
                 printk("Lid Opened: %s\n", lids[i].name);
                 check_lid_opening(&lids[i]);
             } else {
+                open_mask &= ~(1 << i);
                 printk("Lid Closed: %s\n", lids[i].name);
             }
+            pill_alarm_lid_changed();
             break;
         }
     }
 }
+
 
 int hall_configure() {
     for (int i = 0; i < NUM_LIDS; i++) {

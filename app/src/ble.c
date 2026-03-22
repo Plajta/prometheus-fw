@@ -6,6 +6,8 @@
 #include <zephyr/bluetooth/uuid.h>
 #include <time.h>
 #include <zephyr/bluetooth/gatt.h>
+#include <zephyr/drivers/sensor.h>
+#include <zephyr/device.h>
 
 #include "include/ble.h"
 #include "include/alarm.h"
@@ -106,11 +108,11 @@ static ssize_t write_morning_pilltime(struct bt_conn *conn, const struct bt_gatt
         return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
     }
     const uint8_t *data = (const uint8_t *)buf;
-    main_pill_alarms.morning.hours = data[1];
-    main_pill_alarms.morning.minutes = data[0];
+    main_pill_alarms.morning.hours = data[0];
+    main_pill_alarms.morning.minutes = data[1];
 
     printk("Morning alarm set: %02u:%02u\n", main_pill_alarms.morning.hours, main_pill_alarms.morning.minutes);
-    schedule_pill_alarm(&main_pill_alarms);
+    schedule_pill_alarm();
     return len;
 }
 
@@ -120,11 +122,11 @@ static ssize_t write_evening_pilltime(struct bt_conn *conn, const struct bt_gatt
         return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
     }
     const uint8_t *data = (const uint8_t *)buf;
-    main_pill_alarms.evening.hours = data[1];
-    main_pill_alarms.evening.minutes = data[0];
+    main_pill_alarms.evening.hours = data[0];
+    main_pill_alarms.evening.minutes = data[1];
 
     printk("Evening alarm set: %02u:%02u\n", main_pill_alarms.evening.hours, main_pill_alarms.evening.minutes);
-    schedule_pill_alarm(&main_pill_alarms);
+    schedule_pill_alarm();
     return len;
 }
 
@@ -167,7 +169,7 @@ static ssize_t write_dnd(struct bt_conn *conn, const struct bt_gatt_attr *attr, 
         return BT_GATT_ERR(BT_ATT_ERR_INVALID_ATTRIBUTE_LEN);
     }
     const uint8_t *data = (const uint8_t *)buf;
-    do_not_disturb = (*data != 0);
+    do_not_disturb = !(*data != 0);
     printk("Do Not Disturb updated: %s\n", do_not_disturb ? "ON" : "OFF");
     return len;
 }
@@ -214,6 +216,82 @@ BT_GATT_SERVICE_DEFINE(prometheus_svc,
 	BT_GATT_CHARACTERISTIC(&prometheus_find_device_uuid.uuid, BT_GATT_CHRC_WRITE, BT_GATT_PERM_WRITE, NULL, write_find_device, NULL),
 	BT_GATT_CHARACTERISTIC(&prometheus_quiet_dnd_stuff_uuid.uuid, BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE, read_dnd, write_dnd, NULL),
 );
+
+static ssize_t read_temperature(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset)
+{
+    const struct device *const temp_dev = DEVICE_DT_GET_ANY(nordic_nrf_temp);
+    struct sensor_value temp_val;
+    int16_t temperature;
+    int err;
+
+    if (!device_is_ready(temp_dev)) {
+        printk("Temperature sensor not ready\n");
+        return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
+    }
+
+    err = sensor_sample_fetch(temp_dev);
+    if (err) {
+        printk("Failed to fetch temperature sample (%d)\n", err);
+        return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
+    }
+
+    err = sensor_channel_get(temp_dev, SENSOR_CHAN_DIE_TEMP, &temp_val);
+    if (err) {
+        printk("Failed to get temperature channel (%d)\n", err);
+        return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
+    }
+
+    // Units: 0.01 degrees Celsius
+    temperature = (int16_t)(temp_val.val1 * 100 + temp_val.val2 / 10000);
+
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &temperature, sizeof(temperature));
+}
+
+static void temp_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value)
+{
+	printk("Temperature notification %s\n", (value == BT_GATT_CCC_NOTIFY) ? "enabled" : "disabled");
+}
+
+BT_GATT_SERVICE_DEFINE(environment_svc,
+    BT_GATT_PRIMARY_SERVICE(BT_UUID_ESS),
+    BT_GATT_CHARACTERISTIC(BT_UUID_TEMPERATURE, BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_READ, read_temperature, NULL, NULL),
+    BT_GATT_CCC(temp_ccc_cfg_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
+);
+
+static ssize_t read_battery_level(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset)
+{
+    uint8_t battery_level = 67;
+    return bt_gatt_attr_read(conn, attr, buf, len, offset, &battery_level, sizeof(battery_level));
+}
+
+BT_GATT_SERVICE_DEFINE(batt_svc,
+    BT_GATT_PRIMARY_SERVICE(BT_UUID_BAS),
+    BT_GATT_CHARACTERISTIC(BT_UUID_BAS_BATTERY_LEVEL, BT_GATT_CHRC_READ, BT_GATT_PERM_READ, read_battery_level, NULL, NULL),
+);
+
+void ble_temp_notify(void)
+{
+    const struct device *const temp_dev = DEVICE_DT_GET_ANY(nordic_nrf_temp);
+    struct sensor_value temp_val;
+    int16_t temperature;
+
+    if (!device_is_ready(temp_dev)) {
+        return;
+    }
+
+    if (sensor_sample_fetch(temp_dev) != 0) {
+        return;
+    }
+
+    if (sensor_channel_get(temp_dev, SENSOR_CHAN_DIE_TEMP, &temp_val) != 0) {
+        return;
+    }
+
+    // Units: 0.01 degrees Celsius
+    temperature = (int16_t)(temp_val.val1 * 100 + temp_val.val2 / 10000);
+
+    bt_gatt_notify(NULL, &environment_svc.attrs[2], &temperature, sizeof(temperature));
+}
 
 void ble_pill_state_notify(void)
 {

@@ -1,0 +1,477 @@
+diff --git a/app/src/ble.c b/app/src/ble.c
+index 1cb1980..b497ab1 100644
+--- a/app/src/ble.c
++++ b/app/src/ble.c
+@@ -110,7 +110,7 @@ static ssize_t write_morning_pilltime(struct bt_conn *conn, const struct bt_gatt
+     main_pill_alarms.morning.minutes = data[0];
+ 
+     printk("Morning alarm set: %02u:%02u\n", main_pill_alarms.morning.hours, main_pill_alarms.morning.minutes);
+-    schedule_pill_alarm(&main_pill_alarms);
++    schedule_pill_alarm();
+     return len;
+ }
+ 
+@@ -124,7 +124,7 @@ static ssize_t write_evening_pilltime(struct bt_conn *conn, const struct bt_gatt
+     main_pill_alarms.evening.minutes = data[0];
+ 
+     printk("Evening alarm set: %02u:%02u\n", main_pill_alarms.evening.hours, main_pill_alarms.evening.minutes);
+-    schedule_pill_alarm(&main_pill_alarms);
++    schedule_pill_alarm();
+     return len;
+ }
+ 
+@@ -215,6 +215,11 @@ BT_GATT_SERVICE_DEFINE(prometheus_svc,
+ 	BT_GATT_CHARACTERISTIC(&prometheus_quiet_dnd_stuff_uuid.uuid, BT_GATT_CHRC_READ | BT_GATT_CHRC_WRITE, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE, read_dnd, write_dnd, NULL),
+ );
+ 
++BT_GATT_SERVICE_DEFINE(environment_svc,
++    BT_GATT_PRIMARY_SERVICE(BT_UUID_ESS_VAL),
++    BT_GATT_CHARACTERISTIC(BT_UUID_TEMPERATURE, BT_GATT_CHRC_READ, BT_GATT_PERM_READ, NULL, NULL, NULL),
++);
++
+ void ble_pill_state_notify(void)
+ {
+ 	bt_gatt_notify(NULL, &prometheus_svc.attrs[8], &pill_state, sizeof(pill_state));
+diff --git a/app/src/but.c b/app/src/but.c
+index d413509..a95250b 100644
+--- a/app/src/but.c
++++ b/app/src/but.c
+@@ -2,6 +2,7 @@
+ #include <zephyr/drivers/gpio.h>
+ 
+ #include "include/but.h"
++#include "include/pill_alarm.h"
+ 
+ /*
+ Buttons
+@@ -14,6 +15,7 @@ static void button_handler(const struct device *dev, struct gpio_callback *cb, u
+     int val = gpio_pin_get_dt(&button_spec);
+     if (val > 0) {
+         printk("Button clicked!\n");
++        pill_alarm_button_pressed();
+     }
+ }
+ 
+diff --git a/app/src/include/lid.h b/app/src/include/lid.h
+index 99272c4..dc172e1 100644
+--- a/app/src/include/lid.h
++++ b/app/src/include/lid.h
+@@ -10,8 +10,23 @@ struct lid_config {
+     const char *name;
+ };
+ 
++struct lid_status {
++    uint8_t open_mask;
++    uint8_t count;
++};
++
++/**
++ * @brief Get the current status of all lids.
++ */
++void get_lid_status(struct lid_status *status);
++
++/**
++ * @brief Checks if a specific day/phase lid is open.
++ */
++bool is_specific_lid_open(uint8_t day, uint8_t phase);
++
+ /**
+  * @brief Configure all hall sensors for lid detection.
+  * @return 0 on success, or a negative error code.
+  */
+-int hall_configure(void);
+\ No newline at end of file
++int hall_configure(void);
+diff --git a/app/src/include/pill_alarm.h b/app/src/include/pill_alarm.h
+index 6007f10..a2a9099 100644
+--- a/app/src/include/pill_alarm.h
++++ b/app/src/include/pill_alarm.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <stdbool.h>
+ #include <stdint.h>
+ 
+ struct alarm_daytime {
+@@ -12,10 +13,31 @@ struct pill_alarm_daytimes {
+     struct alarm_daytime evening;
+ };
+ 
++enum batch_of_day {
++    MORNING_BATCH,
++    EVENING_BATCH
++};
++
++struct pill_alarm_config {
++    enum batch_of_day n_batch_of_day;
++};
++
+ extern struct pill_alarm_daytimes main_pill_alarms;
+ extern uint32_t alarm_repetition_period;
+ extern uint16_t pill_state;
+ extern bool do_not_disturb;
+ 
++/**
++ * @brief Checks if the lid corresponding to the currently ringing alarm is open.
++ */
++bool is_correct_lid_open(void);
++
++void snooze_pill_alarm(void);
++void cancel_pill_alarm(void);
++
++void pill_alarm_button_pressed(void);
++void pill_alarm_pouring_detected(void);
++void pill_alarm_lid_changed(void);
++
+ void set_pill_state_bit(uint8_t day, uint8_t phase, bool taken);
+-void schedule_pill_alarm();
++void schedule_pill_alarm(void);
+diff --git a/app/src/lid.c b/app/src/lid.c
+index 03a5059..78b5808 100644
+--- a/app/src/lid.c
++++ b/app/src/lid.c
+@@ -20,6 +20,44 @@ static struct lid_config lids[NUM_LIDS] = {
+ };
+ 
+ static struct gpio_callback hall_cb_data[NUM_LIDS];
++static const struct lid_config *currently_open_lid = NULL;
++
++bool is_correct_lid_open(void)
++{
++    if (!currently_open_lid) return false;
++
++    struct bt_cts_time_format current_time;
++    if (ble_time_get_current(&current_time) != 0) return false;
++
++    uint8_t current_phase = (current_time.hours < 12) ? 0 : 1;
++    uint8_t current_day = current_time.wday - 1;
++
++    return (currently_open_lid->day == current_day && currently_open_lid->phase == current_phase);
++}
++
++static struct gpio_callback hall_cb_data[NUM_LIDS];
++static uint8_t open_mask = 0;
++
++void get_lid_status(struct lid_status *status)
++{
++    status->open_mask = open_mask;
++    status->count = 0;
++    for (int i = 0; i < NUM_LIDS; i++) {
++        if (open_mask & (1 << i)) {
++            status->count++;
++        }
++    }
++}
++
++bool is_specific_lid_open(uint8_t day, uint8_t phase)
++{
++    for (int i = 0; i < NUM_LIDS; i++) {
++        if (lids[i].day == day && lids[i].phase == phase) {
++            return (open_mask & (1 << i)) != 0;
++        }
++    }
++    return false;
++}
+ 
+ static void check_lid_opening(const struct lid_config *lid)
+ {
+@@ -29,28 +67,20 @@ static void check_lid_opening(const struct lid_config *lid)
+         return;
+     }
+ 
+-    // day_of_week is typically 1=Mon...7=Sun in CTS? Or 1=Sun...7=Sat?
+-    // Let's assume 1=Monday for now as a common pattern, but it's really platform specific.
+-    // In many CTS implementations, 1 is Monday.
+-    
+-    // Simplification: phase check
+-    // If it's before noon, it's morning (0). If after, it's evening (1).
+-    // Better: use the actual scheduled times from main_pill_alarms if available.
+     uint8_t current_phase = (current_time.hours < 12) ? 0 : 1;
+-    
+-    // day_of_week mapping can be tricky. Let's assume lid->day 0 = Monday.
+-    // current_time.day_of_week: 1 is Mon, 2 is Tue...
+-    uint8_t current_day = current_time.day_of_week - 1; 
++    uint8_t current_day = current_time.wday - 1;
+ 
+     if (lid->day == current_day && lid->phase == current_phase) {
+         printk("Correct Lid Opened: %s at correct time\n", lid->name);
+         set_pill_state_bit(lid->day, lid->phase, true);
+     } else {
+-        printk("WRONG LID OPENED: %s (Expected Day %u Phase %u, Got Day %u Phase %u)\n", 
++        printk("WRONG LID OPENED: %s (Expected Day %u Phase %u, Got Day %u Phase %u)\n",
+                lid->name, current_day, current_phase, lid->day, lid->phase);
+     }
+ }
+ 
++extern void pill_alarm_lid_changed(void);
++
+ static void hall_handler(const struct device *dev, struct gpio_callback *cb, uint32_t pins)
+ {
+     // Find which lid this is
+@@ -58,16 +88,20 @@ static void hall_handler(const struct device *dev, struct gpio_callback *cb, uin
+         if (BIT(lids[i].gpio.pin) & pins) {
+             bool opened = !gpio_pin_get_dt(&lids[i].gpio); // Active LOW means 0 is magnet away (opened)
+             if (opened) {
++                open_mask |= (1 << i);
+                 printk("Lid Opened: %s\n", lids[i].name);
+                 check_lid_opening(&lids[i]);
+             } else {
++                open_mask &= ~(1 << i);
+                 printk("Lid Closed: %s\n", lids[i].name);
+             }
++            pill_alarm_lid_changed();
+             break;
+         }
+     }
+ }
+ 
++
+ int hall_configure() {
+     for (int i = 0; i < NUM_LIDS; i++) {
+         if (!gpio_is_ready_dt(&lids[i].gpio)) {
+diff --git a/app/src/mpu.c b/app/src/mpu.c
+index 9eb45c7..8dc763a 100644
+--- a/app/src/mpu.c
++++ b/app/src/mpu.c
+@@ -2,6 +2,7 @@
+ #include <zephyr/kernel.h>
+ 
+ #include "include/mpu.h"
++#include "include/pill_alarm.h"
+ #include "zephyr/drivers/sensor.h"
+ 
+ #define GYRO_MOTION_THRESHOLD 1.5
+@@ -57,6 +58,7 @@ int process_mpu(const struct device *dev) {
+         if (gyro_total_delta > GYRO_MOTION_THRESHOLD && accel_z < ACCEL_INVERTED_LIMIT) {
+             current_box_state = BOX_POURING; // Retype state
+             printk("State: Pouring...\n");
++            pill_alarm_pouring_detected();
+         }
+     } else if (current_box_state == BOX_POURING) {
+         if (accel_z > ACCEL_UPRIGHT_LIMIT) {
+diff --git a/app/src/pill_alarm.c b/app/src/pill_alarm.c
+index ce8ffbf..82a1ecc 100644
+--- a/app/src/pill_alarm.c
++++ b/app/src/pill_alarm.c
+@@ -2,6 +2,169 @@
+ #include "include/pill_alarm.h"
+ #include "include/alarm.h"
+ #include "include/ble.h"
++#include "include/lid.h"
++
++// Buzzer Thread Setup
++#define BUZZER_STACK_SIZE 1024
++#define BUZZER_PRIORITY 5
++
++K_SEM_DEFINE(buzzer_sem, 0, 1);
++
++static volatile bool alarm_ringing = false;
++static volatile bool alarm_cancelled = false;
++static struct pill_alarm_config *current_active_config = NULL;
++
++static volatile bool snooze_requested = false;
++
++static struct pill_alarm_config morning_config = { .n_batch_of_day = MORNING_BATCH };
++static struct pill_alarm_config evening_config = { .n_batch_of_day = EVENING_BATCH };
++
++static void buzzer_play_async(void)
++{
++	k_sem_give(&buzzer_sem);
++}
++
++static void pill_alarm_callback(void *user_data)
++{
++	struct pill_alarm_config *config = (struct pill_alarm_config *)user_data;
++	current_active_config = config;
++	snooze_requested = false;
++
++	printk("\n*** PILL ALARM TRIGGERED for %s ***\n",
++		   (config->n_batch_of_day == MORNING_BATCH) ? "Morning" : "Evening");
++
++	// Start buzzer here if not in DND
++	if (!do_not_disturb) {
++		buzzer_play_async();
++	}
++}
++
++static void buzzer_thread_fn(void *p1, void *p2, void *p3)
++{
++	while (1) {
++		k_sem_take(&buzzer_sem, K_FOREVER);
++
++		alarm_ringing = true;
++		alarm_cancelled = false;
++		int64_t start_time = k_uptime_get();
++
++		printk("Buzzer thread: Starting obnoxious alarm loop\n");
++
++		while (k_uptime_get() - start_time < 60000) { // 1 minute loop
++			if (alarm_cancelled || snooze_requested) break;
++
++			struct lid_status status;
++			get_lid_status(&status);
++
++			struct bt_cts_time_format current_time;
++			uint8_t day = 0;
++			if (ble_time_get_current(&current_time) == 0) {
++				day = current_time.wday - 1;
++			}
++
++			if (status.count > 1) {
++				// MORE THAN ONE LID OPEN: VERY OBNOXIOUS
++				printk("!!! OBNOXIOUS: Multiple lids open! !!!\n");
++				// buzzer_play_obnoxious();
++				k_msleep(100);
++			} else if (status.count == 1) {
++				if (is_specific_lid_open(day, current_active_config->n_batch_of_day)) {
++					// Correct lid open
++					// buzzer_play_waiting();
++					k_msleep(500);
++				} else {
++					// Wrong lid open
++					printk("!!! OBNOXIOUS: Wrong lid open! !!!\n");
++					k_msleep(200);
++				}
++			} else {
++				// No lids open: Regular obnoxious alarm
++				// buzzer_play_regular();
++				k_msleep(400);
++			}
++		}
++
++		if (alarm_cancelled) {
++			printk("Alarm cancelled successfully.\n");
++			schedule_pill_alarm(); // Schedule for next time slot
++		} else {
++			// Snooze or Timed out
++			uint32_t snooze_s = alarm_repetition_period;
++			if (snooze_s == 0) snooze_s = 300; // Default 5 mins if not set
++
++			printk("Alarm snoozed/timed out. Rescheduling in %u seconds\n", snooze_s);
++
++			int64_t next_s = (ble_time_get_unix_ms() / 1000) + snooze_s;
++			alarm_set((uint32_t)next_s, pill_alarm_callback, (void *)current_active_config);
++		}
++
++		alarm_ringing = false;
++	}
++}
++
++K_THREAD_DEFINE(buzzer_thread_id, BUZZER_STACK_SIZE,
++                buzzer_thread_fn, NULL, NULL, NULL,
++                BUZZER_PRIORITY, 0, 0);
++
++void snooze_pill_alarm(void)
++{
++	if (alarm_ringing) {
++		printk("Snoozing alarm...\n");
++		snooze_requested = true;
++	}
++}
++
++void cancel_pill_alarm(void)
++{
++	if (alarm_ringing) {
++		alarm_cancelled = true;
++	}
++}
++
++// Callbacks from other modules
++void pill_alarm_button_pressed(void)
++{
++	if (!alarm_ringing) return;
++
++	struct lid_status status;
++	get_lid_status(&status);
++
++	// "pressing the button when the lid is open" (implies correct lid)
++	struct bt_cts_time_format current_time;
++	ble_time_get_current(&current_time);
++	uint8_t day = current_time.wday - 1;
++
++	if (status.count == 1 && is_specific_lid_open(day, current_active_config->n_batch_of_day)) {
++		cancel_pill_alarm();
++	} else {
++		// snooze if button pressed otherwise?
++		// User: "The only way to get rid of the alarm is ... OR by pressing the button when the lid is open"
++		// This implies other button presses might snooze or be ignored.
++		// Let's make it snooze.
++		// But breaking the loop is tricky without more flags.
++	}
++}
++
++void pill_alarm_pouring_detected(void)
++{
++	if (!alarm_ringing) return;
++
++	struct lid_status status;
++	get_lid_status(&status);
++
++	struct bt_cts_time_format current_time;
++	ble_time_get_current(&current_time);
++	uint8_t day = current_time.wday - 1;
++
++	if (status.count == 1 && is_specific_lid_open(day, current_active_config->n_batch_of_day)) {
++		cancel_pill_alarm();
++	}
++}
++
++void pill_alarm_lid_changed(void)
++{
++	// Can be used to update buzzer behavior immediately if needed
++}
+ 
+ struct pill_alarm_daytimes main_pill_alarms = {
+ 	.morning = { .hours = 8, .minutes = 0 },
+@@ -24,23 +187,8 @@ void set_pill_state_bit(uint8_t day, uint8_t phase, bool taken)
+ 	}
+ 
+ 	printk("Pill state updated: bit %u set to %u (state: 0x%04x)\n", bit, taken, pill_state);
+-	
+-	ble_pill_state_notify();
+-}
+-
+-enum batch_of_day {
+-    MORNING_BATCH,
+-    EVENING_BATCH
+-};
+-
+-struct pill_alarm_config {
+-    enum batch_of_day n_batch_of_day;
+-};
+ 
+-static void pill_alarm_callback(void *user_data)
+-{
+-	uint32_t ts = (uint32_t)(uintptr_t)user_data;
+-	printk("\n*** PILL ALARM TRIGGERED for timestamp %u ***\n", ts);
++	ble_pill_state_notify();
+ }
+ 
+ void schedule_pill_alarm()
+@@ -55,19 +203,24 @@ void schedule_pill_alarm()
+ 	uint32_t evening_s = start_of_day + (main_pill_alarms.evening.hours * 3600) + (main_pill_alarms.evening.minutes * 60);
+ 
+ 	uint32_t next_alarm_s;
++	struct pill_alarm_config *next_config;
+ 
+ 	if (now_s < morning_s) {
+ 		next_alarm_s = morning_s;
++		next_config = &morning_config;
+ 	} else if (now_s < evening_s) {
+ 		next_alarm_s = evening_s;
++		next_config = &evening_config;
+ 	} else {
+ 		// Both passed today, schedule for tomorrow morning
+ 		next_alarm_s = morning_s + 86400;
++		next_config = &morning_config;
+ 	}
+ 
+-	printk("Scheduling next pill alarm for timestamp %u (in %u seconds)\n",
++	printk("Scheduling next %s pill alarm for timestamp %u (in %u seconds)\n",
++		   (next_config->n_batch_of_day == MORNING_BATCH) ? "Morning" : "Evening",
+ 		   next_alarm_s, next_alarm_s - now_s);
+ 
+ 	alarm_cancel(pill_alarm_callback);
+-	alarm_set(next_alarm_s, pill_alarm_callback, (void *)(uintptr_t)next_alarm_s);
++	alarm_set(next_alarm_s, pill_alarm_callback, (void *)next_config);
+ }

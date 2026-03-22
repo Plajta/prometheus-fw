@@ -2,6 +2,7 @@
 #include <zephyr/drivers/gpio.h>
 
 #include "include/but.h"
+#include "include/pill_alarm.h"
 
 /*
 Buttons
@@ -14,6 +15,7 @@ static void button_handler(const struct device *dev, struct gpio_callback *cb, u
     int val = gpio_pin_get_dt(&button_spec);
     if (val > 0) {
         printk("Button clicked!\n");
+        pill_alarm_button_pressed();
     }
 }
 

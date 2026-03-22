@@ -94,6 +94,7 @@ int main(void)
 		led_state = !led_state;
 
         ble_time_notify();
+        ble_temp_notify();
 
 		k_msleep(SLEEP_TIME_MS);
 	}
