@@ -59,10 +59,10 @@ int main(void)
 	}
 
 	// Neopixel LEDs setup
-	if (neopixel_configure() != 0) {
-		printk("Error setting up Neopixel board\n");
-		return 0;
-	}
+	// if (neopixel_configure() != 0) {
+	// 	printk("Error setting up Neopixel board\n");
+	// 	return 0;
+	// }
 
 	// MPU6050 trigger setup
 	if (!device_is_ready(mpu6050)) {

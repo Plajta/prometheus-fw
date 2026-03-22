@@ -13,9 +13,6 @@
 Built-in hall sensors
 */
 
-static const struct gpio_dt_spec hall_spec = GPIO_DT_SPEC_GET(DT_ALIAS(hall0), gpios);
-static struct gpio_callback hall_cb_data;
-
 // Hall sensors
 #define NUM_LIDS 4
 
@@ -28,6 +25,7 @@ static struct lid_config lids[NUM_LIDS] = {
 
 static struct gpio_callback hall_cb_data[NUM_LIDS];
 static const struct lid_config *currently_open_lid = NULL;
+static uint8_t open_mask = 0;
 
 bool is_correct_lid_open(void)
 {
@@ -41,9 +39,6 @@ bool is_correct_lid_open(void)
 
     return (currently_open_lid->day == current_day && currently_open_lid->phase == current_phase);
 }
-
-static struct gpio_callback hall_cb_data[NUM_LIDS];
-static uint8_t open_mask = 0;
 
 void get_lid_status(struct lid_status *status)
 {
