@@ -21,8 +21,8 @@ Plajta corp. is an independent open-source development team and is not a legally
 - [x] Add code for MPU6050
 - [x] Finish code for Hall-sensors
 - [x] Beeper code (hell yeahhh babyyy)
-- [ ] Add neopixel code
+- [ ] Fix neopixel
 - [ ] Rework BLE connection
 - [ ] Redo the alarms so they can be stopped (kinda???)
 - [ ] Force sync with a phone (or be abnoxious about it) after some days because of time drift
-- [ ] Different buzzer tones :3
+- [x] Different buzzer tones :3 (Genuinely not possible with the hardware we have right now)

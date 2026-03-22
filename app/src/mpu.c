@@ -85,7 +85,7 @@ int set_mpu_trigger(
     if (sensor_trigger_set(dev, mpu_trigger, handle_mpu_drdy) < 0) {
         return 1;
     }
-    printk("Configured for triggered sampling");
+    printk("Configured for triggered sampling\n");
     return 0;
 }
 

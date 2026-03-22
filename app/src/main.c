@@ -58,7 +58,6 @@ int main(void)
 	}
 
 	// Neopixel LEDs setup
-	printk("We are fucking based\n");
 	if (neopixel_configure() != 0) {
 		printk("Error setting up Neopixel board\n");
 		return 0;

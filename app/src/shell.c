@@ -52,23 +52,30 @@ static int cmd_ping(const struct shell *sh, size_t argc, char **argv){
 	return 0;
 }
 
-static int cmd_beep(const struct shell *sh, size_t argc, char **argv) {
-	printk("Playing john buzz\n");
-	run_buzz_sequence();
+static int cmd_beep_slow(const struct shell *sh, size_t argc, char **argv) {
+	printk("Playing slow beep sound\n");
+	play_sound(slow_buzzer_sound, slow_buzzer_sound_len);
 	return 0;
 }
 
-static int cmd_sound(const struct shell *sh, size_t argc, char **argv) {
-	printk("Play john sound\n");
-	run_sound_sequence();
+static int cmd_beep_mid(const struct shell *sh, size_t argc, char **argv) {
+	printk("Play mid beep sound\n");
+	play_sound(mid_buzzer_sound, mid_buzzer_sound_len);
+	return 0;
+}
+
+static int cmd_beep_fast(const struct shell *sh, size_t argc, char **argv) {
+	printk("Play fast beep sound\n");
+	play_sound(fast_buzzer_sound, fast_buzzer_sound_len);
 	return 0;
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_pill_subcommands,
 	SHELL_CMD(set_alarm, NULL, "Set alarm <timestamp>", cmd_alarm_set_time),
 	SHELL_CMD(get_time, NULL, "Get current time", cmd_time_get),
-	SHELL_CMD(play_beep, NULL, "Play beeper", cmd_beep),
-	SHELL_CMD(play_sound, NULL, "Play sound", cmd_sound),
+	SHELL_CMD(play_slow_beep, NULL, "Play slow beeper", cmd_beep_slow),
+	SHELL_CMD(play_mid_beep, NULL, "Play mid beeper", cmd_beep_mid),
+	SHELL_CMD(play_fast_beep, NULL, "Play fast beeper", cmd_beep_fast),
 	SHELL_SUBCMD_SET_END /* Array terminated. */
 );
 
