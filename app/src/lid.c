@@ -14,13 +14,15 @@ Built-in hall sensors
 */
 
 // Hall sensors
-#define NUM_LIDS 4
+#define NUM_LIDS 6
 
 static struct lid_config lids[NUM_LIDS] = {
-    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall0), gpios), .day = 0, .phase = 0, .name = "Mon Morning" },
+    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall0), gpios), .day = 1, .phase = 0, .name = "Tue Morning" },
     { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall1), gpios), .day = 0, .phase = 1, .name = "Mon Evening" },
-    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall2), gpios), .day = 1, .phase = 0, .name = "Tue Morning" },
+    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall2), gpios), .day = 0, .phase = 0, .name = "Mon Morning" },
     { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall3), gpios), .day = 1, .phase = 1, .name = "Tue Evening" },
+    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall4), gpios), .day = 2, .phase = 1, .name = "Wed Evening" },
+    { .gpio = GPIO_DT_SPEC_GET(DT_ALIAS(hall5), gpios), .day = 2, .phase = 0, .name = "Wed Morning" },
 };
 
 static struct gpio_callback hall_cb_data[NUM_LIDS];

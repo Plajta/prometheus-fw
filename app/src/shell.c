@@ -6,6 +6,7 @@
 #include "include/buzzer.h"
 #include "include/alarm.h"
 #include "include/ble.h"
+#include "include/lid.h"
 #include "zephyr/sys/printk.h"
 
 extern const struct device *mpu6050;
@@ -64,6 +65,29 @@ static int cmd_beep_mid(const struct shell *sh, size_t argc, char **argv) {
 	return 0;
 }
 
+static int cmd_hall_status(const struct shell *sh, size_t argc, char **argv)
+{
+	struct lid_status status;
+	get_lid_status(&status);
+
+	shell_print(sh, "Lid Status: %u open", status.count);
+	
+	// Check each of the 4 compartments
+	for (uint8_t day = 0; day < 7; day++) {
+		for (uint8_t phase = 0; phase < 2; phase++) {
+			if (is_specific_lid_open(day, phase)) {
+				shell_print(sh, " - Day %u, Phase %u: OPEN", day, phase);
+			}
+		}
+	}
+	
+	if (status.count == 0) {
+		shell_print(sh, " All lids are closed.");
+	}
+
+	return 0;
+}
+
 static int cmd_beep_fast(const struct shell *sh, size_t argc, char **argv) {
 	printk("Play fast beep sound\n");
 	play_sound(fast_buzzer_sound, fast_buzzer_sound_len);
@@ -73,6 +97,7 @@ static int cmd_beep_fast(const struct shell *sh, size_t argc, char **argv) {
 SHELL_STATIC_SUBCMD_SET_CREATE(prometheus_pill_subcommands,
 	SHELL_CMD(set_alarm, NULL, "Set alarm <timestamp>", cmd_alarm_set_time),
 	SHELL_CMD(get_time, NULL, "Get current time", cmd_time_get),
+	SHELL_CMD(hall_status, NULL, "Read hall sensor states", cmd_hall_status),
 	SHELL_CMD(play_slow_beep, NULL, "Play slow beeper", cmd_beep_slow),
 	SHELL_CMD(play_mid_beep, NULL, "Play mid beeper", cmd_beep_mid),
 	SHELL_CMD(play_fast_beep, NULL, "Play fast beeper", cmd_beep_fast),
